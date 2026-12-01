@@ -1,0 +1,48 @@
+html[data-bilisift-native] [data-bilisift-original-feed] {
+  display: none !important;
+}
+
+/* Inherit the theme during BewlyCat's own view transition, before it takes the new snapshot. */
+html:has(#bewly[data-version]:not(.dark)) {
+  --bilisift-color-scheme: light;
+}
+
+html:has(#bewly[data-version].dark),
+html.bili_dark:not(:has(#bewly[data-version])) {
+  --bilisift-color-scheme: dark;
+}
+
+#bilisift-native-view {
+  --bilisift-back-top-inset: 68px;
+  display: block;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+#bilisift-native-fallback {
+  color-scheme: var(--bilisift-color-scheme, light dark);
+  position: fixed;
+  z-index: 2147480000;
+  bottom: 16px;
+  right: 16px;
+  max-width: min(340px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1px solid light-dark(#d3ded4, #3c4548);
+  border-radius: 10px;
+  color: light-dark(#26332c, #e9edef);
+  background: light-dark(#f8faf6, #282d30);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+#bilisift-native-fallback button {
+  display: block;
+  margin-top: 6px;
+  padding: 4px 8px;
+  color: light-dark(#3c6552, #a7d4bd);
+  background: light-dark(#e1ebe1, #2d4138);
+  border: 1px solid light-dark(#d3ded4, #3c4548);
+  border-radius: 6px;
+  cursor: pointer;
+}

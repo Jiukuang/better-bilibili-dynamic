@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>更好用的 B 站动态</title>
+  <link rel="icon" href="icons/icon-32.png">
+  <link rel="stylesheet" href="dashboard.css">
+  <script defer src="bili-api.js"></script>
+  <script defer src="dashboard.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#results">跳到动态</a>
+  <main class="shell">
+    <div class="heading">
+      <div>
+        <h1 id="page-title" tabindex="-1">关注动态</h1>
+        <div class="scope-line">
+          <p id="scope">今天</p>
+          <span id="preview-tag" class="preview-tag" hidden>示例数据</span>
+        </div>
+      </div>
+      <div class="filters">
+        <label class="search">
+          <span class="sr-only">搜索标题或 UP 主</span>
+          <span class="search-icon" aria-hidden="true"></span>
+          <input id="search" type="search" autocomplete="off" placeholder="搜索标题或 UP 主">
+        </label>
+        <div class="time-range" role="group" aria-label="时间范围">
+          <button type="button" data-days="1" aria-pressed="true">今天</button>
+          <button type="button" data-days="3" aria-pressed="false">3 天</button>
+          <button type="button" data-days="7" aria-pressed="false">7 天</button>
+        </div>
+        <label class="video-toggle"><input id="video-only" type="checkbox" checked>仅视频</label>
+        <button id="refresh" type="button" class="refresh"><span aria-hidden="true">↻</span> 刷新</button>
+      </div>
+    </div>
+    <div class="main-layout">
+      <aside class="sidebar" aria-label="动态筛选">
+        <div class="modes" role="group" aria-label="分类方式">
+          <button type="button" data-mode="group" aria-pressed="true"><span>关注分组</span></button>
+          <button type="button" data-mode="zone" aria-pressed="false"><span>分区</span></button>
+          <button type="button" data-mode="up" aria-pressed="false"><span>UP 主</span></button>
+        </div>
+        <nav id="facets" aria-label="筛选列表"></nav>
+        <p id="facet-status" class="facet-status" role="status" hidden></p>
+      </aside>
+      <section id="results" class="results" aria-label="关注动态列表" tabindex="-1">
+        <div class="result-header">
+          <h2 id="selection">全部关注</h2>
+          <span id="result-count" class="result-count"></span>
+          <span id="loading-status" class="loading-status" role="status" hidden></span>
+        </div>
+        <p id="notice" class="notice" role="status" hidden></p>
+        <ul id="feed" class="feed"></ul>
+        <div id="empty" class="empty" hidden>
+          <strong id="empty-title"></strong>
+          <p id="empty-detail"></p>
+          <a id="login" class="login" href="https://www.bilibili.com/" target="_blank" rel="noopener noreferrer" hidden>打开 B 站登录 ↗</a>
+        </div>
+        <div id="feed-end" aria-hidden="true" hidden></div>
+      </section>
+    </div>
+    <button id="back-to-top" class="back-to-top" type="button" hidden><span aria-hidden="true">↑</span> 回到顶部</button>
+  </main>
+</body>
+</html>
