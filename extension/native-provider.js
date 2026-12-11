@@ -49,6 +49,12 @@ globalThis.BiliSiftNativeProvider = (() => {
       const { labels, byMid } = await request('groups', { mid }, signal);
       return { labels: new Map(labels), byMid: new Map(byMid.map(([key, values]) => [key, new Set(values)])) };
     },
+    followings({ signal, onPage }) {
+      return request('followings', {}, signal, (type, data) => {
+        if (type === 'items') onPage(data);
+      });
+    },
+    historyPage: (mid, offset, signal) => request('historyPage', { mid, offset }, signal),
     async zones(ids, signal, progress) {
       const values = await request('zones', { ids }, signal, (type, data) => {
         if (type === 'progress') progress(...data);

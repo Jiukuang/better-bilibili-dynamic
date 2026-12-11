@@ -22,6 +22,11 @@ globalThis.BiliSiftApi = (() => {
     return Object.assign(new Error(message), { code });
   }
 
+  function blockedRequest(detail, rateLimited) {
+    const reason = rateLimited ? 'B 站限制了请求频率' : 'B 站暂时拦截了请求';
+    return apiError(`${reason}，请稍后再试（${detail}）。`, 'blocked');
+  }
+
   async function request(path, params, signal) {
     const url = new URL(path, apiOrigin);
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
@@ -33,7 +38,7 @@ globalThis.BiliSiftApi = (() => {
       signal: requestSignal,
     });
     if ([403, 412, 429].includes(response.status)) {
-      throw apiError('B 站暂时拦截了请求，请稍后再试。', 'blocked');
+      throw blockedRequest('HTTP ' + response.status, response.status === 429);
     }
     if (!response.ok) throw apiError('B 站接口返回 HTTP ' + response.status + '。', 'api');
     let payload;
@@ -45,7 +50,7 @@ globalThis.BiliSiftApi = (() => {
     }
     if (payload?.code === -101) throw apiError('请在当前浏览器登录 B 站，然后刷新这里。', 'auth');
     if ([-352, -412, -799].includes(payload?.code)) {
-      throw apiError('B 站暂时拦截了请求，请稍后再试。', 'blocked');
+      throw blockedRequest('B 站错误码 ' + payload.code, payload.code === -799);
     }
     if (payload?.code !== 0) {
       throw apiError(String(payload?.message || 'B 站接口请求失败。'), 'api');
@@ -199,6 +204,55 @@ globalThis.BiliSiftApi = (() => {
     return { labels, byMid };
   }
 
+  async function followings({ signal, onPage }) {
+    const mid = await account(signal);
+    const seen = new Set();
+    const pageSize = 50;
+    for (let pn = 1; ; pn++) {
+      if (pn > 1) await pause(250, signal);
+      const users = await request('/x/relation/tag', { mid, tagid: '-20', pn, ps: pageSize }, signal);
+      if (!Array.isArray(users)) throw apiError('无法读取关注列表。', 'api');
+      const batch = [];
+      for (const user of users) {
+        const id = String(user?.mid ?? '');
+        const name = typeof user?.uname === 'string' ? user.uname.trim() : '';
+        if (!/^\d{1,20}$/.test(id) || !name || seen.has(id)) continue;
+        seen.add(id);
+        batch.push({ mid: id, name, avatar: allowedUrl(user.face, mediaHosts) });
+      }
+      if (batch.length) onPage(batch);
+      if (users.length < pageSize) return;
+      if (!batch.length) throw apiError('关注列表未读完，请重新打开查询窗口重试。', 'api');
+    }
+  }
+
+  async function historyPage(mid, offset, signal) {
+    const data = await request('/x/polymer/web-dynamic/v1/feed/space', {
+      host_mid: mid, offset,
+      timezone_offset: new Date().getTimezoneOffset(), features: 'itemOpusStyle',
+    }, signal);
+    if (!Array.isArray(data?.items) || ![true, false, 0, 1].includes(data.has_more)) {
+      throw apiError('无法识别该 UP 主的空间动态。', 'api');
+    }
+    const items = [];
+    const regularTimes = [];
+    for (const raw of data.items) {
+      const item = parseItem(raw);
+      if (!item) continue;
+      if (raw.modules.module_tag?.text !== '置顶') regularTimes.push(item.time);
+      const bodies = [raw.modules.module_dynamic, raw.orig?.modules?.module_dynamic];
+      item.searchText = bodies.flatMap(dynamic => [dynamic?.desc?.text, dynamic?.major?.opus?.summary?.text])
+        .filter(text => typeof text === 'string').join('\n');
+      items.push(item);
+    }
+    return {
+      items,
+      next: data.has_more ? String(data.offset ?? '') : null,
+      oldest: regularTimes.length ? Math.min(...regularTimes) : null,
+      newest: regularTimes.length ? Math.max(...regularTimes) : null,
+    };
+  }
+
   async function zones(ids, signal, progress) {
     const labels = new Map();
     let failures = 0;
@@ -222,5 +276,5 @@ globalThis.BiliSiftApi = (() => {
     return labels;
   }
 
-  return { account, feed, groups, zones };
+  return { account, feed, followings, groups, historyPage, zones };
 })();

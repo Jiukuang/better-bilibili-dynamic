@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "更好用的 B 站动态",
-  "version": "1.0.0",
+  "version": "1.1.4",
   "description": "按关注分组、分区和 UP 主浏览 B 站整页动态，支持 B 站原版顶栏和 BewlyCat 顶栏。",
   "icons": {
     "16": "icons/icon-16.png",
@@ -30,7 +30,7 @@
       "matches": ["https://t.bilibili.com/*"],
       "exclude_matches": ["https://t.bilibili.com/pages/nav/*"],
       "css": ["native-placement.css"],
-      "js": ["dashboard.js", "native-provider.js", "native-view.js"]
+      "js": ["history.js", "dashboard.js", "native-provider.js", "native-view.js"]
     }
   ],
   "content_security_policy": {

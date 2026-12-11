@@ -96,6 +96,14 @@ chrome.runtime.onConnect.addListener(port => {
         });
         return { truncated: result.truncated };
       }
+      case 'followings':
+        return api.followings({ signal, onPage: users => update('items', users) });
+      case 'historyPage': {
+        const { mid, offset } = message;
+        if (typeof mid !== 'string' || !/^\d{1,20}$/.test(mid) ||
+            typeof offset !== 'string' || offset.length > 4096) break;
+        return api.historyPage(mid, offset, signal);
+      }
       case 'groups': {
         if (typeof message.mid !== 'string' || !/^\d+$/.test(message.mid)) break;
         const { labels, byMid } = await api.groups(message.mid, signal);

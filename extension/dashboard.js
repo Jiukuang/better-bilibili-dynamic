@@ -5,7 +5,6 @@ globalThis.startBiliSiftDashboard = ({ root = document, api, preview = false }) 
   const feed = find('feed');
   const feedEnd = find('feed-end');
   const facets = find('facets');
-  const sidebar = facets.closest('.sidebar');
   const backToTop = find('back-to-top');
   const dayButtons = [...root.querySelectorAll('[data-days]')];
   const modeButtons = [...root.querySelectorAll('[data-mode]')];
@@ -31,7 +30,6 @@ globalThis.startBiliSiftDashboard = ({ root = document, api, preview = false }) 
   let tiltedCard;
   let tiltFrame = 0;
   let pointer;
-  let sidebarScrollTimer;
 
   async function loadPreferences() {
     if (preview) return;
@@ -245,9 +243,8 @@ globalThis.startBiliSiftDashboard = ({ root = document, api, preview = false }) 
     if (state.loading) find('empty-detail').textContent = inHeader ? '仍在读取后续动态。' : state.progress;
   }
 
-  function renderFeed(items) {
-    const existing = new Map([...feed.children].map(node => [node.dataset.id, node]));
-    const groupByDate = state.days !== 1;
+  function renderFeed(items, list = feed, groupByDate = state.days !== 1) {
+    const existing = new Map([...list.children].map(node => [node.dataset.id, node]));
     const now = new Date();
     const today = dayKey(now);
     const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
@@ -281,8 +278,8 @@ globalThis.startBiliSiftDashboard = ({ root = document, api, preview = false }) 
       const card = existing.get(item.id);
       nodes.push(cardItems.get(card) === item ? card : renderItem(item));
     }
-    reconcileChildren(feed, nodes);
-    if (tiltedCard && !feed.contains(tiltedCard)) resetTilt();
+    reconcileChildren(list, nodes);
+    if (tiltedCard && !tiltedCard.isConnected) resetTilt();
   }
 
   function renderResults() {
@@ -505,15 +502,17 @@ globalThis.startBiliSiftDashboard = ({ root = document, api, preview = false }) 
     card.setAttribute('data-tilting', '');
   }
 
-  feed.addEventListener('pointermove', event => {
-    if (event.pointerType !== 'mouse' || reducedMotion.matches) return;
-    const card = event.target.closest('.item-frame[data-video]');
-    if (!card) return resetTilt();
-    pointer = { card, clientX: event.clientX, clientY: event.clientY };
-    tiltFrame ||= requestAnimationFrame(applyTilt);
-  });
-  feed.addEventListener('pointerleave', resetTilt);
-  feed.addEventListener('pointercancel', resetTilt);
+  for (const list of [feed, find('history-feed')].filter(Boolean)) {
+    list.addEventListener('pointermove', event => {
+      if (event.pointerType !== 'mouse' || reducedMotion.matches) return;
+      const card = event.target.closest('.item-frame[data-video]');
+      if (!card) return resetTilt();
+      pointer = { card, clientX: event.clientX, clientY: event.clientY };
+      tiltFrame ||= requestAnimationFrame(applyTilt);
+    }, { signal: viewEvents.signal });
+    list.addEventListener('pointerleave', resetTilt, { signal: viewEvents.signal });
+    list.addEventListener('pointercancel', resetTilt, { signal: viewEvents.signal });
+  }
   reducedMotion.addEventListener('change', resetTilt, { signal: viewEvents.signal });
   window.addEventListener('blur', resetTilt, { signal: viewEvents.signal });
   function updateScroll() {
@@ -522,25 +521,35 @@ globalThis.startBiliSiftDashboard = ({ root = document, api, preview = false }) 
   }
   window.addEventListener('scroll', updateScroll, { passive: true, signal: viewEvents.signal });
   backToTop.addEventListener('click', event => {
-    if (event.detail === 0) find('page-title').focus({ preventScroll: true });
+    if (event.detail === 0) find(isHistoryVisible() ? 'history-heading' : 'page-title').focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
   });
   updateScroll();
 
+  function isHistoryVisible() {
+    return find('history-page')?.hidden === false;
+  }
+
   root.querySelector('.skip-link')?.addEventListener('click', event => {
     event.preventDefault();
-    find('results').focus();
+    find(isHistoryVisible() ? 'history-results' : 'results').focus();
   });
-  function revealSidebarScrollbar() {
-    facets.toggleAttribute('data-scroll-visible', true);
-    clearTimeout(sidebarScrollTimer);
-    sidebarScrollTimer = setTimeout(() => facets.removeAttribute('data-scroll-visible'), 1000);
+  function setupSidebarScrollbar(list) {
+    let timer;
+    function reveal() {
+      list.toggleAttribute('data-scroll-visible', true);
+      clearTimeout(timer);
+      timer = setTimeout(() => list.removeAttribute('data-scroll-visible'), 1000);
+    }
+    const events = { passive: true, signal: viewEvents.signal };
+    const panel = list.closest('.sidebar');
+    panel?.addEventListener('pointerenter', reveal, events);
+    panel?.addEventListener('pointermove', reveal, events);
+    list.addEventListener('scroll', reveal, events);
+    list.addEventListener('focusin', reveal, events);
+    viewEvents.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
   }
-  const sidebarEvents = { passive: true, signal: viewEvents.signal };
-  sidebar?.addEventListener('pointerenter', revealSidebarScrollbar, sidebarEvents);
-  sidebar?.addEventListener('pointermove', revealSidebarScrollbar, sidebarEvents);
-  facets.addEventListener('scroll', revealSidebarScrollbar, sidebarEvents);
-  facets.addEventListener('focusin', revealSidebarScrollbar, sidebarEvents);
+  setupSidebarScrollbar(facets);
   facets.addEventListener('click', event => {
     const button = event.target.closest('.facet');
     if (!button) return;
@@ -586,6 +595,14 @@ globalThis.startBiliSiftDashboard = ({ root = document, api, preview = false }) 
       feedObserver.observe(feedEnd);
     }
   }, { rootMargin: '0px 0px 500px 0px' });
+  if (find('history-entry') && api.historyPage) {
+    globalThis.startBiliSiftHistory({ root, api, signal: viewEvents.signal, batchSize, renderFeed,
+      describeError: errorMessage,
+      recentVideoOnly: () => state.onlyVideos,
+    });
+  } else if (find('history-entry')) {
+    find('history-entry').hidden = true;
+  }
   find('preview-tag').hidden = !preview;
   void loadPreferences().then(() => {
     if (!disposed) return reload();
@@ -594,7 +611,6 @@ globalThis.startBiliSiftDashboard = ({ root = document, api, preview = false }) 
     disposed = true;
     viewEvents.abort();
     feedObserver.disconnect();
-    clearTimeout(sidebarScrollTimer);
     resetTilt();
     feedJob?.abort();
     cancelFacets();

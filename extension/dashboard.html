@@ -7,11 +7,13 @@
   <link rel="icon" href="icons/icon-32.png">
   <link rel="stylesheet" href="dashboard.css">
   <script defer src="bili-api.js"></script>
+  <script defer src="history.js"></script>
   <script defer src="dashboard.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#results">跳到动态</a>
   <main class="shell">
+    <div id="recent-page">
     <div class="heading">
       <div>
         <h1 id="page-title" tabindex="-1">关注动态</h1>
@@ -33,6 +35,7 @@
         </div>
         <label class="video-toggle"><input id="video-only" type="checkbox" checked>仅视频</label>
         <button id="refresh" type="button" class="refresh"><span aria-hidden="true">↻</span> 刷新</button>
+        <button id="history-entry" type="button" class="history-button history-entry" aria-haspopup="dialog"><span class="history-calendar" aria-hidden="true"></span>历史查询</button>
       </div>
     </div>
     <div class="main-layout">
@@ -61,6 +64,91 @@
         <div id="feed-end" aria-hidden="true" hidden></div>
       </section>
     </div>
+    </div>
+    <section id="history-page" aria-labelledby="history-heading" hidden>
+      <div class="heading">
+        <div>
+          <h1 id="history-heading" tabindex="-1">历史动态</h1>
+          <div class="scope-line"><p id="history-scope"></p></div>
+        </div>
+        <div class="filters">
+          <label class="search">
+            <span class="sr-only">在查询结果中搜索关键词</span>
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="history-search" type="search" autocomplete="off" placeholder="在查询结果中搜索">
+          </label>
+          <label class="video-toggle"><input id="history-video-only" type="checkbox">仅视频</label>
+          <button id="edit-history" class="history-button" type="button">修改条件</button>
+          <button id="back-to-recent" class="history-button" type="button">← 返回近期</button>
+        </div>
+      </div>
+      <section id="history-results" class="results" aria-label="历史动态查询结果" tabindex="-1">
+        <div class="result-header">
+          <h2>查询结果</h2>
+          <span id="history-count" class="result-count"></span>
+        </div>
+        <div class="history-progress">
+          <div class="history-progress-label" role="status"><strong id="history-status"></strong><span id="history-detail"></span></div>
+          <div class="history-actions">
+            <a id="history-open-space" class="history-button history-stop" target="_blank" rel="noopener noreferrer" hidden>打开原生动态</a>
+            <button id="history-retry" class="history-button history-stop" type="button" hidden>重试查询</button>
+            <button id="history-stop" class="history-button history-stop" type="button" hidden>停止查询</button>
+          </div>
+        </div>
+        <div id="history-empty" class="empty" hidden><strong id="history-empty-title"></strong><p id="history-empty-detail"></p></div>
+        <ul id="history-feed" class="feed"></ul>
+        <div id="history-feed-end" aria-hidden="true" hidden></div>
+      </section>
+    </section>
+    <dialog id="history-dialog" class="history-dialog" aria-labelledby="history-title">
+      <div class="history-modal-title">
+        <h2 id="history-title">历史动态查询</h2>
+        <button id="history-close" class="history-close" type="button" aria-label="关闭" autofocus>×</button>
+      </div>
+      <form id="history-form" class="history-form">
+        <div id="history-up-field" class="history-field">
+          <label class="history-label" for="history-up">选择已关注的 UP 主</label>
+          <div class="history-up-picker">
+            <input id="history-up" type="text" maxlength="128" placeholder="输入 UP 主昵称的任意一部分" autocomplete="off"
+              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="history-up-options">
+            <div id="history-up-dropdown" class="history-up-dropdown" hidden>
+              <ul id="history-up-options" role="listbox" aria-label="匹配的关注 UP 主"></ul>
+              <p id="history-up-status" class="history-help" role="status" hidden></p>
+            </div>
+          </div>
+        </div>
+        <div class="history-dates">
+          <div class="history-field">
+            <label class="history-label" for="history-start">开始日期</label>
+            <div class="history-date-control">
+              <input id="history-start" type="text" inputmode="numeric" maxlength="16" autocomplete="off"
+                placeholder="年/月/日" value="2025/01/01" aria-describedby="history-date-help">
+              <input class="history-date-native" type="date" tabindex="-1" aria-hidden="true">
+              <button type="button" class="history-date-button" aria-label="选择开始日期">
+                <span class="history-calendar" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+          <div class="history-field">
+            <label class="history-label" for="history-end">结束日期</label>
+            <div class="history-date-control">
+              <input id="history-end" type="text" inputmode="numeric" maxlength="16" autocomplete="off"
+                placeholder="年/月/日" aria-describedby="history-date-help">
+              <input class="history-date-native" type="date" tabindex="-1" aria-hidden="true">
+              <button type="button" class="history-date-button" aria-label="选择结束日期">
+                <span class="history-calendar" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+          <p id="history-date-help" class="history-help history-date-help">可直接输入日期（如 20250101），也可以留空。</p>
+        </div>
+        <p id="history-form-error" class="history-form-error" role="alert" hidden></p>
+        <div class="history-dialog-footer">
+          <p class="history-help">点击「开始查询」后才读取历史动态。</p>
+          <button id="start-history" class="history-button history-primary" type="submit">开始查询</button>
+        </div>
+      </form>
+    </dialog>
     <button id="back-to-top" class="back-to-top" type="button" hidden><span aria-hidden="true">↑</span> 回到顶部</button>
   </main>
 </body>
